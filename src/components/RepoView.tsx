@@ -1153,6 +1153,63 @@ export function RepoView({ root, initial, progress, active, onOpenRepo, onOpenSe
   const undoLabel = canUndo ? t("Undo: {label}", { label: oplog!.entries[oplog!.pos - 1].label }) : t("Undo");
   const redoLabel = canRedo ? t("Redo: {label}", { label: oplog!.entries[oplog!.pos].label }) : t("Redo");
 
+  const sidebarHandlersRef = useRef({
+    onCollapse: (_c: boolean) => {},
+    onToggleHidden: (_name: string) => {},
+    onClearSolo: () => {},
+    onJump: (_tip: string) => {},
+    onCheckout: (_name: string) => {},
+    onCreatePr: () => {},
+    onAddSubmodule: () => {},
+    onAddRemote: () => {},
+    remoteMenu: (_remote: string): MenuItem[] => [],
+    refMenu: (_ref: RefLabel): MenuItem[] => [],
+    stashMenu: (_s: Stash): MenuItem[] => [],
+    worktreeMenu: (_w: Worktree): MenuItem[] => [],
+    submoduleMenu: (_s: Submodule): MenuItem[] => [],
+    prMenu: (_p: Pr): MenuItem[] => [],
+  });
+  sidebarHandlersRef.current = {
+    onCollapse: (c) => setSidebar(!c),
+    onToggleHidden: (name) =>
+      setFilter({ ...view, hidden: view.hidden.includes(name) ? view.hidden.filter((h) => h !== name) : [...view.hidden, name] }),
+    onClearSolo: () => setFilter({ ...view, solo: null }),
+    onJump: select,
+    onCheckout: (name) => {
+      void run({ op: "checkout", name });
+    },
+    onCreatePr: () => {
+      void createPr();
+    },
+    onAddSubmodule: addSubmodule,
+    onAddRemote: addRemote,
+    remoteMenu,
+    refMenu,
+    stashMenu,
+    worktreeMenu,
+    submoduleMenu,
+    prMenu,
+  };
+  const sidebarHandlers = useMemo(
+    () => ({
+      onCollapse: (c: boolean) => sidebarHandlersRef.current.onCollapse(c),
+      onToggleHidden: (name: string) => sidebarHandlersRef.current.onToggleHidden(name),
+      onClearSolo: () => sidebarHandlersRef.current.onClearSolo(),
+      onJump: (tip: string) => sidebarHandlersRef.current.onJump(tip),
+      onCheckout: (name: string) => sidebarHandlersRef.current.onCheckout(name),
+      onCreatePr: () => sidebarHandlersRef.current.onCreatePr(),
+      onAddSubmodule: () => sidebarHandlersRef.current.onAddSubmodule(),
+      onAddRemote: () => sidebarHandlersRef.current.onAddRemote(),
+      remoteMenu: (remote: string) => sidebarHandlersRef.current.remoteMenu(remote),
+      refMenu: (ref: RefLabel) => sidebarHandlersRef.current.refMenu(ref),
+      stashMenu: (s: Stash) => sidebarHandlersRef.current.stashMenu(s),
+      worktreeMenu: (w: Worktree) => sidebarHandlersRef.current.worktreeMenu(w),
+      submoduleMenu: (s: Submodule) => sidebarHandlersRef.current.submoduleMenu(s),
+      prMenu: (p: Pr) => sidebarHandlersRef.current.prMenu(p),
+    }),
+    [],
+  );
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div
@@ -1345,28 +1402,13 @@ export function RepoView({ root, initial, progress, active, onOpenRepo, onOpenSe
       <div className="flex min-h-0 flex-1">
         <Sidebar
           collapsed={!sidebar}
-          onCollapse={(c) => setSidebar(!c)}
           refs={refs}
           extras={extras}
           prs={prs}
           hidden={hiddenSet}
           solo={view.solo}
-          onToggleHidden={(name) =>
-            setFilter({ ...view, hidden: view.hidden.includes(name) ? view.hidden.filter((h) => h !== name) : [...view.hidden, name] })
-          }
-          onClearSolo={() => setFilter({ ...view, solo: null })}
-          onJump={select}
-          onCheckout={(name) => run({ op: "checkout", name })}
-          onCreatePr={() => createPr()}
-          onAddSubmodule={addSubmodule}
-          onAddRemote={addRemote}
-          remoteMenu={remoteMenu}
-          refMenu={refMenu}
-          stashMenu={stashMenu}
-          worktreeMenu={worktreeMenu}
-          submoduleMenu={submoduleMenu}
-          prMenu={prMenu}
           checks={checks}
+          {...sidebarHandlers}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="relative flex min-h-0 flex-1">

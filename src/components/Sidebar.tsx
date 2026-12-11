@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Archive, Check, ChevronRight, Cloud, Eye, EyeOff, Folder, FolderTree, GitPullRequest, Laptop, Package, PanelLeftClose, PanelLeftOpen, Plus, Search, Server, Tag, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CheckState, Extras, Pr, RefLabel, Refs, Stash, Submodule, Worktree } from "@/lib/api";
@@ -30,7 +30,7 @@ type Props = {
   onCollapse: (collapsed: boolean) => void;
 };
 
-export function Sidebar(p: Props) {
+export const Sidebar = memo(function Sidebar(p: Props) {
   const t = useT();
   const [filter, setFilter] = useState("");
   const q = filter.toLowerCase();
@@ -155,17 +155,13 @@ export function Sidebar(p: Props) {
         items.length === 1 ? (
           render(items[0], name(items[0]))
         ) : (
-          <li key={`${key}/${g}/`}>
-            <details open={!!q || items.some((x) => current?.(x))} className="group/folder">
-              <summary className="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:bg-raised">
-                <ChevronRight className="size-3 shrink-0 transition-transform group-open/folder:rotate-90" aria-hidden />
-                <Folder className="size-3.5 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{g}</span>
-                <span className="text-xs">{items.length}</span>
-              </summary>
-              <ul className="pl-4">{items.map((x) => render(x, name(x).slice(g.length + 1)))}</ul>
-            </details>
-          </li>
+          <FolderGroup
+            key={`${key}/${g}/`}
+            label={g}
+            count={items.length}
+            forceOpen={!!q || items.some((x) => current?.(x))}
+            renderChildren={() => items.map((x) => render(x, name(x).slice(g.length + 1)))}
+          />
         ),
       ]);
     }
@@ -383,6 +379,38 @@ export function Sidebar(p: Props) {
       </div>
     </aside>
   );
+});
+
+function FolderGroup({
+  label,
+  count,
+  forceOpen,
+  renderChildren,
+}: {
+  label: string;
+  count: number;
+  forceOpen: boolean;
+  renderChildren: () => ReactNode;
+}) {
+  const [open, setOpen] = useState(forceOpen);
+  const shown = open || forceOpen;
+  return (
+    <li>
+      <details
+        open={shown}
+        onToggle={(e) => setOpen(e.currentTarget.open)}
+        className="group/folder"
+      >
+        <summary className="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground hover:bg-raised">
+          <ChevronRight className="size-3 shrink-0 transition-transform group-open/folder:rotate-90" aria-hidden />
+          <Folder className="size-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          <span className="text-xs">{count}</span>
+        </summary>
+        {shown && <ul className="pl-4">{renderChildren()}</ul>}
+      </details>
+    </li>
+  );
 }
 
 function Section({
@@ -400,8 +428,13 @@ function Section({
   children: ReactNode;
   action?: ReactNode;
 }) {
+  const [open, setOpen] = useState(true);
   return (
-    <details open className="group/section shrink-0 rounded-[10px] border bg-panel p-1">
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group/section shrink-0 rounded-[10px] border bg-panel p-1"
+    >
       <summary className="flex h-7 cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-[11px] font-semibold tracking-[0.7px] text-muted-foreground uppercase hover:text-foreground">
         <ChevronRight className="size-3 shrink-0 transition-transform group-open/section:rotate-90" aria-hidden />
         <Icon className="size-3.5 shrink-0" aria-hidden />
@@ -409,11 +442,12 @@ function Section({
         <span className="rounded-full bg-raised px-1.5 text-[10.5px] font-medium tracking-normal">{count}</span>
         {action}
       </summary>
-      {count === 0 && empty ? (
-        <p className="px-2 pb-1.5 text-xs leading-[17px] text-dim">{empty}</p>
-      ) : (
-        <ul className="max-h-37 overflow-y-auto">{children}</ul>
-      )}
+      {open &&
+        (count === 0 && empty ? (
+          <p className="px-2 pb-1.5 text-xs leading-[17px] text-dim">{empty}</p>
+        ) : (
+          <ul className="max-h-37 overflow-y-auto">{children}</ul>
+        ))}
     </details>
   );
 }
